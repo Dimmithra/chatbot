@@ -1,0 +1,154 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  COMPANY_ADMIN
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+}
+
+model Company {
+  id             String   @id @default(cuid())
+  name           String
+  publicKey      String   @unique
+  allowedDomains Json
+  themeColor     String   @default("#2563EB")
+  logoUrl        String?  @db.Text
+  welcomeMessage String   @db.Text
+  contactInfo    String?  @db.Text
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  users        User[]
+  faqs         Faq[]
+  customers    Customer[]
+  chatSessions ChatSession[]
+  interactions ChatInteraction[]
+
+  @@index([createdAt])
+  @@map("companies")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  companyId    String?
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(COMPANY_ADMIN)
+  createdAt    DateTime @default(now())
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Faq {
+  id        String   @id @default(cuid())
+  companyId String
+  question  String   @db.VarChar(500)
+  category  String   @default("General")
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  answers      FaqAnswer[]
+  interactions ChatInteraction[]
+
+  @@index([companyId])
+  @@index([createdAt])
+  @@map("faqs")
+}
+
+model FaqAnswer {
+  id        String   @id @default(cuid())
+  faqId     String
+  answer    String   @db.Text
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  faq Faq @relation(fields: [faqId], references: [id], onDelete: Cascade)
+
+  @@index([faqId])
+  @@index([createdAt])
+  @@map("faq_answers")
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  email       String?  @db.VarChar(255)
+  mobile      String?  @db.VarChar(32)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  totalChats  Int      @default(1)
+
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  chatSessions ChatSession[]
+  interactions ChatInteraction[]
+
+  @@index([companyId])
+  @@index([companyId, email])
+  @@index([companyId, mobile])
+  @@index([firstSeenAt])
+  @@map("customers")
+}
+
+model ChatSession {
+  id         String        @id @default(cuid())
+  companyId  String
+  customerId String
+  startedAt  DateTime      @default(now())
+  endedAt    DateTime?
+  pageUrl    String?       @db.Text
+  ipAddress  String?       @db.VarChar(64)
+  userAgent  String?       @db.Text
+  status     SessionStatus @default(ACTIVE)
+
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer     Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  interactions ChatInteraction[]
+
+  @@index([companyId])
+  @@index([customerId])
+  @@index([startedAt])
+  @@map("chat_sessions")
+}
+
+model ChatInteraction {
+  id              String   @id @default(cuid())
+  sessionId       String
+  companyId       String
+  customerId      String
+  faqId           String?
+  questionText    String   @db.Text
+  answersSnapshot Json
+  helpful         Boolean?
+  createdAt       DateTime @default(now())
+
+  session  ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  company  Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  faq      Faq?        @relation(fields: [faqId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([companyId])
+  @@index([customerId])
+  @@index([createdAt])
+  @@map("chat_interactions")
+}
