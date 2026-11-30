@@ -1,0 +1,62 @@
+version: "3.8"
+
+services:
+  # MySQL Database Service
+  db:
+    image: mysql:8.0
+    container_name: chatbot_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-chatbot_db}
+      MYSQL_USER: chatbot_user
+      MYSQL_PASSWORD: chatbot_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "chatbot_user", "-pchatbot_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # Next.js Application Service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatbot_app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "mysql://chatbot_user:chatbot_pass@db:3306/${MYSQL_DATABASE:-chatbot_db}"
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-e405d4b47e45447ea875d9cfaecfc8a9fa67c9c22da2b7a9db720f182c68a4d2}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-admin@example.com}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-ChangeMe123!}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Optional Adminer UI (Run with: docker compose --profile dev up)
+  adminer:
+    image: adminer:latest
+    container_name: chatbot_adminer
+    restart: always
+    ports:
+      - "8080:8080"
+    profiles:
+      - dev
+    depends_on:
+      - db
+
+volumes:
+  mysql_data:
+    driver: local
+
+    
+
