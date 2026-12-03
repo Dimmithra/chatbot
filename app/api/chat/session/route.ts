@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma from "@/lib/db";
 import { createSessionSchema } from "@/lib/validators";
 import { rateLimiter, getClientIp } from "@/lib/rateLimit";
 import { isDomainAllowed, sanitizeText } from "@/lib/security";

@@ -1,6 +1,6 @@
 # Multi-Company Button-Only FAQ Chatbot Platform
 
-A production-ready, multi-tenant FAQ chatbot system built with **Next.js 14 (App Router)**, **TypeScript**, **Tailwind CSS**, **MySQL 8**, **Prisma ORM**, and **NextAuth**.
+A production-ready, multi-tenant FAQ chatbot system built with **Next.js 14 (App Router)**, **TypeScript**, **Tailwind CSS**, **MongoDB**, **Prisma ORM**, and **NextAuth**.
 
 Customers submit a required contact form (Full Name + Email and/or Mobile) and then interact through a **button-only** guided Q&A experience where each selected question displays **2 or more predefined answers** sequentially, with Yes/No helpfulness feedback and full immutable history logging.
 
@@ -63,7 +63,7 @@ chatbot/
 ├── lib/
 │   ├── auth.ts
 │   ├── csv.ts
-│   ├── prisma.ts
+│   ├── db.ts
 │   ├── rateLimit.ts
 │   ├── security.ts
 │   └── validators.ts
@@ -86,7 +86,7 @@ chatbot/
 ### Docker Compose
 ```bash
 docker compose up --build -d
-# Optional Adminer on port 8080:
+# Optional Mongo Express on port 8081:
 docker compose --profile dev up -d
 ```
 

@@ -24,7 +24,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const { data: session, status } = useSession();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  if (pathname === "/admin/login") {
+  if (pathname === "/admin/login" || pathname === "/admin/register") {
     return <>{children}</>;
   }
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma from "@/lib/db";
 import { getServerAuthSession } from "@/lib/auth";
 import { questionSchema } from "@/lib/validators";
 import { Role } from "@prisma/client";
@@ -47,24 +47,22 @@ export async function PUT(
 
     const { question, category, sortOrder, isActive, answers } = parseResult.data;
 
-    const updated = await prisma.$transaction(async (tx) => {
-      await tx.faqAnswer.deleteMany({ where: { faqId } });
-      return await tx.faq.update({
-        where: { id: faqId },
-        data: {
-          question,
-          category,
-          sortOrder: sortOrder ?? existing.sortOrder,
-          isActive,
-          answers: {
-            create: answers.map((a, idx) => ({
-              answer: a.answer.trim(),
-              sortOrder: idx + 1,
-            })),
-          },
+    await prisma.faqAnswer.deleteMany({ where: { faqId } });
+    const updated = await prisma.faq.update({
+      where: { id: faqId },
+      data: {
+        question,
+        category,
+        sortOrder: sortOrder ?? existing.sortOrder,
+        isActive,
+        answers: {
+          create: answers.map((a, idx) => ({
+            answer: a.answer.trim(),
+            sortOrder: idx + 1,
+          })),
         },
-        include: { answers: { orderBy: { sortOrder: "asc" } } },
-      });
+      },
+      include: { answers: { orderBy: { sortOrder: "asc" } } },
     });
 
     return NextResponse.json({ success: true, question: updated });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma from "@/lib/db";
 import { getServerAuthSession } from "@/lib/auth";
 import { createCompanySchema } from "@/lib/validators";
 import { Role } from "@prisma/client";
@@ -101,20 +101,21 @@ export async function POST(req: NextRequest) {
     const generatedPublicKey = "pk_" + crypto.randomBytes(12).toString("hex");
     const passwordHash = await bcrypt.hash(adminPassword, 10);
 
-    const result = await prisma.$transaction(async (tx) => {
-      const company = await tx.company.create({
-        data: {
-          name,
-          publicKey: generatedPublicKey,
-          allowedDomains,
-          themeColor: themeColor || "#2563EB",
-          welcomeMessage,
-          contactInfo: contactInfo || null,
-          isActive: true,
-        },
-      });
+    const company = await prisma.company.create({
+      data: {
+        name,
+        publicKey: generatedPublicKey,
+        allowedDomains,
+        themeColor: themeColor || "#2563EB",
+        welcomeMessage,
+        contactInfo: contactInfo || null,
+        isActive: true,
+      },
+    });
 
-      const user = await tx.user.create({
+    let user;
+    try {
+      user = await prisma.user.create({
         data: {
           companyId: company.id,
           name: adminName,
@@ -123,9 +124,12 @@ export async function POST(req: NextRequest) {
           role: Role.COMPANY_ADMIN,
         },
       });
+    } catch (userErr) {
+      await prisma.company.delete({ where: { id: company.id } }).catch(() => {});
+      throw userErr;
+    }
 
-      return { company, user };
-    });
+    const result = { company, user };
 
     return NextResponse.json({
       success: true,
