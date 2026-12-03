@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { MessageSquare, Lock, Mail, AlertCircle, RefreshCw } from "lucide-react";
@@ -115,14 +116,16 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-slate-700/60 text-center">
-          <p className="text-xs text-slate-400">
-            Demo Credentials:
+        <div className="mt-6 text-center">
+          <p className="text-sm text-slate-400">
+            Don&apos;t have an account?{" "}
+            <Link
+              href="/admin/register"
+              className="text-blue-400 hover:text-blue-300 font-medium transition-colors"
+            >
+              Create one
+            </Link>
           </p>
-          <div className="mt-2 text-xs font-mono text-slate-300 space-y-1">
-            <div>Super Admin: <span className="text-blue-400">admin@example.com</span> / ChangeMe123!</div>
-            <div>Company Admin: <span className="text-blue-400">admin@acme.com</span> / AcmePass123!</div>
-          </div>
         </div>
       </div>
     </div>

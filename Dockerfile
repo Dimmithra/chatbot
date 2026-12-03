@@ -18,7 +18,7 @@ ENV NEXT_TELEMETRY_DISABLED 1
 ENV NODE_ENV production
 
 # Dummy DB url for build-time generation
-ENV DATABASE_URL "mysql://user:pass@localhost:3306/db"
+ENV DATABASE_URL "mongodb://user:pass@localhost:27017/db"
 RUN npx prisma generate
 RUN npm run build
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma from "@/lib/db";
 import { getServerAuthSession } from "@/lib/auth";
 import { questionSchema } from "@/lib/validators";
 import { Role } from "@prisma/client";
@@ -35,8 +35,8 @@ export async function GET(req: NextRequest) {
     if (category) whereClause.category = category;
     if (search) {
       whereClause.OR = [
-        { question: { contains: search } },
-        { answers: { some: { answer: { contains: search } } } },
+        { question: { contains: search, mode: "insensitive" } },
+        { answers: { some: { answer: { contains: search, mode: "insensitive" } } } },
       ];
     }
 
