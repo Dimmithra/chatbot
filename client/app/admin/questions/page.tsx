@@ -414,8 +414,105 @@ export default function QuestionsManagementPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {questions.map((row, idx) => (
+                <div key={row.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-slate-900 leading-snug">
+                        {row.question}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
+                          {row.category}
+                        </span>
+                        <button
+                          onClick={() => handleToggleActive(row)}
+                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            row.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {row.isActive ? (
+                            <>
+                              <CheckCircle className="w-3 h-3" />
+                              <span>Active</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-3 h-3" />
+                              <span>Inactive</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0 || Boolean(search || categoryFilter)}
+                        onClick={() => handleMoveQuestion(idx, -1)}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        title="Move up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          idx === questions.length - 1 ||
+                          Boolean(search || categoryFilter)
+                        }
+                        onClick={() => handleMoveQuestion(idx, 1)}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        title="Move down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    {row.answers.map((a, aIdx) => (
+                      <div
+                        key={a.id || aIdx}
+                        className="text-xs text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 line-clamp-2"
+                      >
+                        <span className="font-semibold text-slate-400 mr-1.5">
+                          #{aIdx + 1}
+                        </span>
+                        {a.answer}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-end space-x-2 pt-1">
+                    <button
+                      onClick={() => openEditModal(row)}
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      onClick={() => setDeleteConfirmId(row.id)}
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="py-3.5 px-4 w-20">Order</th>
@@ -524,7 +621,8 @@ export default function QuestionsManagementPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 

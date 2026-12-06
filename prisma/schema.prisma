@@ -22,12 +22,18 @@ model Company {
   name           String
   publicKey      String   @unique
   allowedDomains Json
-  themeColor     String   @default("#2563EB")
-  logoUrl        String?  @db.Text
-  welcomeMessage String   @db.Text
-  contactInfo    String?  @db.Text
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
+  themeColor           String    @default("#2563EB")
+  logoUrl              String?   @db.MediumText
+  welcomeMessage       String    @db.Text
+  contactInfo          String?   @db.Text
+  isActive             Boolean   @default(true)
+  dailyEmailEnabled    Boolean   @default(false)
+  reportEmail          String?
+  dailyWhatsappEnabled Boolean   @default(false)
+  reportWhatsapp       String?
+  reportIntervalHours  Int       @default(24)
+  lastReportSentAt     DateTime?
+  createdAt            DateTime  @default(now())
 
   users        User[]
   faqs         Faq[]

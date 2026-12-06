@@ -52,41 +52,43 @@ export default function DataTable<T>({
           <p className="text-xs text-slate-400 mt-1">{emptySubtitle}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto max-h-[650px]">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <tr>
+        <>
+          {/* Mobile Stacked Card View */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {data.map((row) => (
+              <div
+                key={keyExtractor(row)}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                className={`p-4 space-y-2.5 ${
+                  onRowClick ? "active:bg-blue-50/40 cursor-pointer" : ""
+                }`}
+              >
                 {columns.map((col) => (
-                  <th
+                  <div
                     key={col.key}
-                    className={`py-3.5 px-5 whitespace-nowrap ${
-                      col.align === "right"
-                        ? "text-right"
-                        : col.align === "center"
-                        ? "text-center"
-                        : "text-left"
-                    }`}
+                    className="flex items-start justify-between gap-3 text-xs"
                   >
-                    {col.header}
-                  </th>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 pt-0.5">
+                      {col.header}
+                    </span>
+                    <div className="text-right min-w-0 break-words">
+                      {col.render(row)}
+                    </div>
+                  </div>
                 ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.map((row) => (
-                <tr
-                  key={keyExtractor(row)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={`transition-colors ${
-                    onRowClick
-                      ? "hover:bg-blue-50/40 cursor-pointer"
-                      : "hover:bg-slate-50/70"
-                  }`}
-                >
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto max-h-[650px]">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
                   {columns.map((col) => (
-                    <td
+                    <th
                       key={col.key}
-                      className={`py-3.5 px-5 ${
+                      className={`py-3.5 px-5 whitespace-nowrap ${
                         col.align === "right"
                           ? "text-right"
                           : col.align === "center"
@@ -94,14 +96,42 @@ export default function DataTable<T>({
                           : "text-left"
                       }`}
                     >
-                      {col.render(row)}
-                    </td>
+                      {col.header}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.map((row) => (
+                  <tr
+                    key={keyExtractor(row)}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={`transition-colors ${
+                      onRowClick
+                        ? "hover:bg-blue-50/40 cursor-pointer"
+                        : "hover:bg-slate-50/70"
+                    }`}
+                  >
+                    {columns.map((col) => (
+                      <td
+                        key={col.key}
+                        className={`py-3.5 px-5 ${
+                          col.align === "right"
+                            ? "text-right"
+                            : col.align === "center"
+                            ? "text-center"
+                            : "text-left"
+                        }`}
+                      >
+                        {col.render(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {onPageChange && totalPages > 1 && (

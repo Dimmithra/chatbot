@@ -5,8 +5,10 @@ import { sendJson } from "./http";
 import {
   handleCompanies,
   handleDashboard,
+  handleSendReport,
   handleSettings,
 } from "./routes/dashboardSettings";
+import { startReportScheduler } from "./reportScheduler";
 import { handleQuestions } from "./routes/questions";
 import {
   handleConversations,
@@ -43,6 +45,10 @@ const server = http.createServer(async (req, res) => {
 
     if (method === "GET" && pathname === "/api/admin/dashboard") {
       return await handleDashboard(user, url, res);
+    }
+
+    if (method === "POST" && pathname === "/api/admin/settings/send-report") {
+      return await handleSendReport(user, url, req, res);
     }
 
     if (pathname === "/api/admin/settings") {
@@ -116,5 +122,6 @@ server.listen(PORT, HOST, () => {
   prisma.$connect().catch((err) => {
     console.error("[admin-service] Initial DB connect failed:", err);
   });
+  startReportScheduler();
 });
 

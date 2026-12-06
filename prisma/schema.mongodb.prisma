@@ -25,9 +25,15 @@ model Company {
   themeColor     String   @default("#2563EB")
   logoUrl        String?
   welcomeMessage String
-  contactInfo    String?
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
+  contactInfo          String?
+  isActive             Boolean   @default(true)
+  dailyEmailEnabled    Boolean   @default(false)
+  reportEmail          String?
+  dailyWhatsappEnabled Boolean   @default(false)
+  reportWhatsapp       String?
+  reportIntervalHours  Int       @default(24)
+  lastReportSentAt     DateTime?
+  createdAt            DateTime  @default(now())
 
   users        User[]
   faqs         Faq[]

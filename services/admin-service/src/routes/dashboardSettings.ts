@@ -6,6 +6,7 @@ import { z } from "zod";
 import prisma from "../db";
 import type { AuthUser } from "../auth";
 import { readJsonBody, sendJson } from "../http";
+import { sendCompanyChatReport } from "../reportScheduler";
 
 const companySettingsSchema = z.object({
   name: z
@@ -15,7 +16,21 @@ const companySettingsSchema = z.object({
     .max(100),
   logoUrl: z
     .string()
-    .url("Must be a valid URL")
+    .refine(
+      (val) => {
+        if (!val) return true;
+        if (val.startsWith("data:image/")) {
+          return val.length <= 2_000_000;
+        }
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      },
+      { message: "Must be a valid image upload (Base64) or http(s) URL" }
+    )
     .or(z.literal(""))
     .optional()
     .nullable(),
@@ -30,6 +45,32 @@ const companySettingsSchema = z.object({
   allowedDomains: z
     .array(z.string().trim())
     .min(1, "At least one allowed domain must be specified"),
+  dailyEmailEnabled: z.boolean().optional().default(false),
+  reportEmail: z
+    .string()
+    .trim()
+    .email("Report email must be a valid email address")
+    .or(z.literal(""))
+    .optional()
+    .nullable(),
+  dailyWhatsappEnabled: z.boolean().optional().default(false),
+  reportWhatsapp: z
+    .string()
+    .trim()
+    .regex(
+      /^\+?\d{9,15}$/,
+      "WhatsApp number must be 9-15 digits (optional leading +)"
+    )
+    .or(z.literal(""))
+    .optional()
+    .nullable(),
+  reportIntervalHours: z.coerce
+    .number()
+    .int()
+    .min(1, "Interval must be between 1 and 24 hours")
+    .max(24, "Interval must be between 1 and 24 hours")
+    .optional()
+    .default(24),
 });
 
 const createCompanySchema = z.object({
@@ -205,6 +246,14 @@ export async function handleSettings(
         welcomeMessage: company.welcomeMessage,
         contactInfo: company.contactInfo,
         isActive: company.isActive,
+        dailyEmailEnabled: company.dailyEmailEnabled,
+        reportEmail: company.reportEmail || "",
+        dailyWhatsappEnabled: company.dailyWhatsappEnabled,
+        reportWhatsapp: company.reportWhatsapp || "",
+        reportIntervalHours: company.reportIntervalHours || 24,
+        lastReportSentAt: company.lastReportSentAt
+          ? company.lastReportSentAt.toISOString()
+          : null,
       },
       embedScript,
       iframeCode,
@@ -236,7 +285,25 @@ export async function handleSettings(
       welcomeMessage,
       contactInfo,
       allowedDomains,
+      dailyEmailEnabled,
+      reportEmail,
+      dailyWhatsappEnabled,
+      reportWhatsapp,
+      reportIntervalHours,
     } = parseResult.data;
+
+    if (dailyEmailEnabled && !reportEmail?.trim()) {
+      return sendJson(res, 400, {
+        error: "Please enter a target email address when Email Reports are enabled.",
+      });
+    }
+
+    if (dailyWhatsappEnabled && !reportWhatsapp?.trim()) {
+      return sendJson(res, 400, {
+        error:
+          "Please enter a target WhatsApp number when WhatsApp Reports are enabled.",
+      });
+    }
 
     const updated = await prisma.company.update({
       where: { id: targetCompanyId },
@@ -247,6 +314,11 @@ export async function handleSettings(
         welcomeMessage,
         contactInfo: contactInfo || null,
         allowedDomains,
+        dailyEmailEnabled: Boolean(dailyEmailEnabled),
+        reportEmail: reportEmail?.trim() || null,
+        dailyWhatsappEnabled: Boolean(dailyWhatsappEnabled),
+        reportWhatsapp: reportWhatsapp?.trim() || null,
+        reportIntervalHours: reportIntervalHours ?? 24,
       },
     });
 
@@ -258,6 +330,55 @@ export async function handleSettings(
   }
 
   return sendJson(res, 405, { error: "Method Not Allowed" });
+}
+
+export async function handleSendReport(
+  user: AuthUser,
+  url: URL,
+  req: IncomingMessage,
+  res: ServerResponse
+) {
+  const body = await readJsonBody(req);
+  let targetCompanyId = user.companyId;
+  if (
+    user.role === Role.SUPER_ADMIN &&
+    (body.companyId || url.searchParams.get("companyId"))
+  ) {
+    targetCompanyId = body.companyId || url.searchParams.get("companyId");
+  }
+  if (!targetCompanyId) {
+    return sendJson(res, 400, { error: "Company context required." });
+  }
+
+  const company = await prisma.company.findUnique({
+    where: { id: targetCompanyId },
+    select: {
+      dailyEmailEnabled: true,
+      reportEmail: true,
+      dailyWhatsappEnabled: true,
+      reportWhatsapp: true,
+    },
+  });
+
+  if (!company) {
+    return sendJson(res, 404, { error: "Company not found." });
+  }
+
+  if (
+    !(company.dailyEmailEnabled && company.reportEmail) &&
+    !(company.dailyWhatsappEnabled && company.reportWhatsapp)
+  ) {
+    return sendJson(res, 400, {
+      error:
+        "Enable Email or WhatsApp reports and save a recipient before sending.",
+    });
+  }
+
+  const result = await sendCompanyChatReport(targetCompanyId);
+  return sendJson(res, 200, {
+    success: true,
+    result,
+  });
 }
 
 export async function handleCompanies(

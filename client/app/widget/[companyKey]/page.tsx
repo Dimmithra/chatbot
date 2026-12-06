@@ -9,6 +9,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
+  Send,
 } from "lucide-react";
 import ContactForm from "@/components/ContactForm";
 import QuestionList, { QuestionItem } from "@/components/QuestionList";
@@ -61,9 +62,11 @@ export default function ChatWidgetPage() {
   const [showCurrentQuestion, setShowCurrentQuestion] = useState(true);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isCompanyLoading, setIsCompanyLoading] = useState(true);
   const [isBotTyping, setIsBotTyping] = useState(false);
   const [serverError, setServerError] = useState("");
   const [chatEnded, setChatEnded] = useState(false);
+  const [inputMessage, setInputMessage] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -135,6 +138,8 @@ export default function ChatWidgetPage() {
         }
       } catch {
         setServerError("Unable to load chat widget.");
+      } finally {
+        setIsCompanyLoading(false);
       }
     };
 
@@ -153,6 +158,7 @@ export default function ChatWidgetPage() {
         setSessionId(data.sessionId);
         setCustomerName(data.customerName);
         setCompany(data.company);
+        setIsCompanyLoading(false);
         const loadedQuestions: QuestionItem[] = data.questions || [];
         setQuestions(loadedQuestions);
 
@@ -354,6 +360,112 @@ export default function ChatWidgetPage() {
     }
   };
 
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = inputMessage.trim();
+    if (!trimmed || !sessionId || isBotTyping || chatEnded) return;
+
+    setInputMessage("");
+    setShowCurrentQuestion(false);
+    setPendingFeedback(null);
+    setAnswerOptions([]);
+
+    setBubbles((prev) => [
+      ...prev,
+      {
+        id: `u_${Date.now()}`,
+        sender: "CUSTOMER",
+        text: trimmed,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    setIsBotTyping(true);
+    try {
+      const res = await apiGateway.post("/api/chat/ask", {
+        sessionId,
+        message: trimmed,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setIsBotTyping(false);
+        setBubbles((prev) => [
+          ...prev,
+          {
+            id: `err_${Date.now()}`,
+            sender: "BOT",
+            text: data.error || "Unable to process your question.",
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        setShowCurrentQuestion(true);
+        return;
+      }
+
+      const options: AnswerOption[] = Array.isArray(data.answerOptions)
+        ? data.answerOptions
+        : [];
+      const hasBranching = options.some((opt) => Boolean(opt.nextFaq));
+
+      if (data.matched && data.faqId) {
+        setAskedFaqIds((prev) =>
+          prev.includes(data.faqId) ? prev : [...prev, data.faqId]
+        );
+      }
+
+      if (data.matched && hasBranching) {
+        setBubbles((prev) => [
+          ...prev,
+          {
+            id: `ask_prompt_${data.interactionId}`,
+            sender: "BOT",
+            text: `Here are the options for "${data.question}":`,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        setAnswerOptions(options);
+        setIsBotTyping(false);
+      } else {
+        const answers: string[] = data.answers || [];
+        for (let i = 0; i < answers.length; i++) {
+          await delay(350);
+          setBubbles((prev) => [
+            ...prev,
+            {
+              id: `ask_a_${data.interactionId}_${i}`,
+              sender: "BOT",
+              text: answers[i],
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+        }
+
+        setIsBotTyping(false);
+        if (data.matched && data.interactionId) {
+          setPendingFeedback({
+            interactionId: data.interactionId,
+            answered: false,
+            helpful: null,
+          });
+        }
+        setShowCurrentQuestion(true);
+      }
+    } catch {
+      setIsBotTyping(false);
+      setBubbles((prev) => [
+        ...prev,
+        {
+          id: `err_${Date.now()}`,
+          sender: "BOT",
+          text: "Connection error. Please try again.",
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      setShowCurrentQuestion(true);
+    }
+  };
+
   const handleSelectAnswerOption = async (opt: AnswerOption) => {
     if (isBotTyping || chatEnded) return;
     setAnswerOptions([]);
@@ -471,84 +583,110 @@ export default function ChatWidgetPage() {
 
   return (
     <div className="flex flex-col h-screen w-screen max-w-full max-h-full bg-slate-50 text-slate-900 overflow-hidden">
-      {/* ================= STEP 1: MODERN START CHAT UI ================= */}
+      {/* ================= STEP 1: MODERN START CHAT / CONTACT US UI ================= */}
       {step === 1 && (
         <div className="flex-1 flex flex-col bg-slate-50 overflow-y-auto custom-scrollbar">
-          {/* Gradient Hero Header */}
-          <div
-            className="relative px-5 pt-5 pb-12 text-white overflow-hidden shrink-0"
-            style={{
-              background: `linear-gradient(135deg, ${themeColor} 0%, #4F46E5 60%, #7C3AED 100%)`,
-            }}
-          >
-            <div className="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-            <div className="absolute -bottom-8 -left-8 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none" />
-
-            <div className="relative flex items-start justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
-                  {company?.logoUrl ? (
-                    <img
-                      src={company.logoUrl}
-                      alt={company.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <Building2 className="w-5 h-5 text-white" />
-                  )}
-                </div>
-                <div>
-                  <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[10px] font-semibold uppercase tracking-wider text-white/95 mb-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Online • Instant Replies</span>
-                  </span>
-                  <h1 className="text-lg font-bold tracking-tight text-white leading-tight">
-                    {company?.name || "Support Chat"}
-                  </h1>
-                </div>
-              </div>
-
-              <button
-                onClick={handleCloseWidget}
-                aria-label="Close chat window"
-                className="p-2 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-full transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          {isCompanyLoading ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-3">
+              <div
+                className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin"
+                style={{ borderColor: `${themeColor} transparent ${themeColor} ${themeColor}` }}
+              />
+              <p className="text-xs font-medium text-slate-500">
+                Loading support chat...
+              </p>
             </div>
+          ) : (
+            <>
+              {/* Gradient Hero Header */}
+              <div
+                className="relative px-5 pt-5 pb-12 text-white overflow-hidden shrink-0"
+                style={{
+                  background: `linear-gradient(135deg, ${themeColor} 0%, #4F46E5 60%, #7C3AED 100%)`,
+                }}
+              >
+                <div className="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+                <div className="absolute -bottom-8 -left-8 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none" />
 
-            <p className="relative text-xs sm:text-sm text-white/90 leading-relaxed">
-              {company?.welcomeMessage ||
-                "Welcome! Please fill in your contact details to view instant answers."}
-            </p>
-          </div>
+                <div className="relative flex items-start justify-between mb-4">
+                  <div className="flex items-center space-x-3.5">
+                    <div className="w-14 h-14 rounded-2xl bg-white/95 p-0.5 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+                      {company?.logoUrl ? (
+                        <img
+                          src={company.logoUrl}
+                          alt={company.name}
+                          className="w-full h-full object-cover rounded-[14px]"
+                        />
+                      ) : (
+                        <div
+                          className="w-full h-full rounded-[14px] flex items-center justify-center"
+                          style={{ backgroundColor: themeColor }}
+                        >
+                          <Building2 className="w-6 h-6 text-white" />
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[10px] font-semibold uppercase tracking-wider text-white/95 mb-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span>Online • Instant Replies</span>
+                      </span>
+                      <h1 className="text-lg font-bold tracking-tight text-white leading-tight">
+                        {company?.name || "Support Chat"}
+                      </h1>
+                    </div>
+                  </div>
 
-          {/* Elevated Form Card */}
-          <div className="relative z-10 -mt-7 px-4 pb-5 flex-1 flex flex-col justify-between">
-            <div className="bg-white rounded-3xl shadow-xl shadow-slate-900/5 border border-slate-200/70 p-5">
-              <div className="mb-3.5">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Start a conversation
-                </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Share your details below to get instant answers.
+                  <button
+                    onClick={handleCloseWidget}
+                    aria-label="Close chat window"
+                    className="p-2 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-full transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <p className="relative text-xs sm:text-sm text-white/90 leading-relaxed">
+                  {company?.welcomeMessage ||
+                    "Welcome! Please fill in your contact details to view instant answers."}
                 </p>
               </div>
 
-              <ContactForm
-                themeColor={themeColor}
-                isLoading={isLoading}
-                serverError={serverError}
-                onSubmit={handleStartChat}
-              />
-            </div>
+              {/* Elevated Contact Us / Start Chat Card */}
+              <div className="relative z-10 -mt-7 px-4 pb-5 flex-1 flex flex-col justify-between">
+                <div className="bg-white rounded-3xl shadow-xl shadow-slate-900/5 border border-slate-200/70 p-5">
+                  <div className="mb-3.5">
+                    <h2 className="text-sm font-bold text-slate-900">
+                      Contact Us &amp; Start Chat
+                    </h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Share your details below to get instant answers.
+                    </p>
+                  </div>
 
-            {company?.contactInfo && (
-              <div className="text-center pt-4 text-[11px] text-slate-500">
-                {company.contactInfo}
+                  <ContactForm
+                    themeColor={themeColor}
+                    isLoading={isLoading}
+                    serverError={serverError}
+                    onSubmit={handleStartChat}
+                  />
+                </div>
+
+                {company?.contactInfo && (
+                  <div className="mt-4 p-3 bg-white rounded-2xl border border-slate-200/70 flex items-center justify-center space-x-2 text-[11px] text-slate-600 shadow-xs">
+                    {company.logoUrl && (
+                      <img
+                        src={company.logoUrl}
+                        alt={company.name}
+                        className="w-5 h-5 rounded-md object-cover shrink-0"
+                      />
+                    )}
+                    <span className="truncate">{company.contactInfo}</span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
       )}
 
@@ -640,10 +778,10 @@ export default function ChatWidgetPage() {
 
             {isBotTyping && <TypingIndicator themeColor={themeColor} />}
 
-            {/* Selectable Answer Options (when a question's answers link to follow-up questions) */}
+            {/* Selectable Answer Options (Left side with distinct color) */}
             {answerOptions.length > 0 && !isBotTyping && !chatEnded && (
-              <div className="flex flex-col items-end space-y-2 pt-1 animate-fadeIn">
-                <span className="text-[11px] font-medium text-slate-400 pr-1">
+              <div className="flex flex-col items-start space-y-2 pt-1 animate-fadeIn">
+                <span className="text-[11px] font-semibold text-emerald-700 pl-1">
                   Select an option to continue:
                 </span>
                 {answerOptions.map((opt) => (
@@ -651,11 +789,7 @@ export default function ChatWidgetPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => handleSelectAnswerOption(opt)}
-                    className="max-w-[92%] text-left px-4 py-2 rounded-full border bg-white hover:bg-slate-50 active:scale-[0.98] transition-all text-[13px] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-                    style={{
-                      borderColor: themeColor,
-                      color: themeColor,
-                    }}
+                    className="max-w-[90%] text-left px-4 py-2 rounded-2xl rounded-tl-sm border border-emerald-300 bg-emerald-50/90 hover:bg-emerald-100 text-emerald-900 active:scale-[0.98] transition-all text-[13px] font-medium shadow-xs"
                   >
                     {opt.answer}
                   </button>
@@ -697,7 +831,7 @@ export default function ChatWidgetPage() {
               </div>
             )}
 
-            {/* Suggested Reply Pills (First 3 questions by default) */}
+            {/* Suggested Reply Pills (First 3 unanswered questions by default) */}
             {showCurrentQuestion && !isBotTyping && !chatEnded && (
               <QuestionList
                 questions={questions}
@@ -705,6 +839,7 @@ export default function ChatWidgetPage() {
                 themeColor={themeColor}
                 disabled={isBotTyping}
                 onSelect={handleSelectQuestion}
+                onResetAsked={() => setAskedFaqIds([])}
               />
             )}
 
@@ -724,8 +859,37 @@ export default function ChatWidgetPage() {
             <div ref={messagesEndRef} />
           </main>
 
+          {!chatEnded && (
+            <form
+              onSubmit={handleSendMessage}
+              className="px-4 py-3 bg-white border-t border-slate-100 shrink-0"
+            >
+              <div className="flex items-center space-x-2 bg-[#F1F2F6] rounded-full px-4 py-2 focus-within:ring-2 focus-within:ring-slate-300 transition-all">
+                <input
+                  type="text"
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  disabled={isBotTyping}
+                  maxLength={500}
+                  placeholder="Enter message"
+                  aria-label="Enter message"
+                  className="flex-1 bg-transparent text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={!inputMessage.trim() || isBotTyping}
+                  aria-label="Send message"
+                  className="p-1.5 rounded-full transition-all disabled:opacity-40 hover:scale-105 active:scale-95"
+                  style={{ color: themeColor }}
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </div>
+            </form>
+          )}
+
           {company?.contactInfo && (
-            <footer className="px-4 py-2 bg-white border-t border-slate-100 shrink-0">
+            <footer className="px-4 pb-2 bg-white shrink-0">
               <div className="text-[10px] text-slate-400 text-center truncate">
                 {company.contactInfo}
               </div>
