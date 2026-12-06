@@ -14,6 +14,7 @@ import {
   Calendar,
 } from "lucide-react";
 import StatCard from "@/components/StatCard";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface DashboardData {
   metrics: {
@@ -50,7 +51,7 @@ export default function AdminDashboardPage() {
   const fetchDashboard = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/dashboard");
+      const res = await apiGateway.get("/api/admin/dashboard");
       const json = await res.json();
       if (res.ok) {
         setData(json);

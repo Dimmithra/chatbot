@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface CompanyItem {
   id: string;
@@ -59,7 +60,7 @@ export default function CompaniesManagementPage() {
   const fetchCompanies = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/companies");
+      const res = await apiGateway.get("/api/admin/companies");
       const data = await res.json();
       if (res.ok) {
         setCompanies(data.companies);
@@ -82,10 +83,8 @@ export default function CompaniesManagementPage() {
   // Toggle company active
   const handleToggleActive = async (c: CompanyItem) => {
     try {
-      await fetch(`/api/admin/companies/${c.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !c.isActive }),
+      await apiGateway.put(`/api/admin/companies/${c.id}`, {
+        isActive: !c.isActive,
       });
       fetchCompanies();
     } catch (e) {
@@ -105,18 +104,14 @@ export default function CompaniesManagementPage() {
         .map((d) => d.trim())
         .filter((d) => d.length > 0);
 
-      const res = await fetch("/api/admin/companies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          adminName: adminName.trim(),
-          adminEmail: adminEmail.trim(),
-          adminPassword,
-          themeColor,
-          allowedDomains: domainsList.length > 0 ? domainsList : ["localhost"],
-          welcomeMessage: welcomeMessage.trim(),
-        }),
+      const res = await apiGateway.post("/api/admin/companies", {
+        name: name.trim(),
+        adminName: adminName.trim(),
+        adminEmail: adminEmail.trim(),
+        adminPassword,
+        themeColor,
+        allowedDomains: domainsList.length > 0 ? domainsList : ["localhost"],
+        welcomeMessage: welcomeMessage.trim(),
       });
 
       const data = await res.json();

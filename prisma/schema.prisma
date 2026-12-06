@@ -1,5 +1,5 @@
 datasource db {
-  provider = "mongodb"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -18,14 +18,14 @@ enum SessionStatus {
 }
 
 model Company {
-  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  id             String   @id @default(cuid())
   name           String
   publicKey      String   @unique
   allowedDomains Json
   themeColor     String   @default("#2563EB")
-  logoUrl        String?
-  welcomeMessage String
-  contactInfo    String?
+  logoUrl        String?  @db.Text
+  welcomeMessage String   @db.Text
+  contactInfo    String?  @db.Text
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
 
@@ -40,8 +40,8 @@ model Company {
 }
 
 model User {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  companyId    String?  @db.ObjectId
+  id           String   @id @default(cuid())
+  companyId    String?
   name         String
   email        String   @unique
   passwordHash String
@@ -56,18 +56,19 @@ model User {
 }
 
 model Faq {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  companyId String   @db.ObjectId
-  question  String
+  id        String   @id @default(cuid())
+  companyId String
+  question  String   @db.Text
   category  String   @default("General")
   sortOrder Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  answers      FaqAnswer[]
-  interactions ChatInteraction[]
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  answers           FaqAnswer[]       @relation("FaqAnswers")
+  linkedFromAnswers FaqAnswer[]       @relation("AnswerNextFaq")
+  interactions      ChatInteraction[]
 
   @@index([companyId])
   @@index([createdAt])
@@ -75,22 +76,25 @@ model Faq {
 }
 
 model FaqAnswer {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  faqId     String   @db.ObjectId
-  answer    String
+  id        String   @id @default(cuid())
+  faqId     String
+  nextFaqId String?
+  answer    String   @db.Text
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 
-  faq Faq @relation(fields: [faqId], references: [id], onDelete: Cascade)
+  faq     Faq  @relation("FaqAnswers", fields: [faqId], references: [id], onDelete: Cascade)
+  nextFaq Faq? @relation("AnswerNextFaq", fields: [nextFaqId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([faqId])
+  @@index([nextFaqId])
   @@index([createdAt])
   @@map("faq_answers")
 }
 
 model Customer {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  companyId   String   @db.ObjectId
+  id          String   @id @default(cuid())
+  companyId   String
   name        String
   email       String?
   mobile      String?
@@ -110,14 +114,14 @@ model Customer {
 }
 
 model ChatSession {
-  id         String        @id @default(auto()) @map("_id") @db.ObjectId
-  companyId  String        @db.ObjectId
-  customerId String        @db.ObjectId
+  id         String        @id @default(cuid())
+  companyId  String
+  customerId String
   startedAt  DateTime      @default(now())
   endedAt    DateTime?
-  pageUrl    String?
+  pageUrl    String?       @db.Text
   ipAddress  String?
-  userAgent  String?
+  userAgent  String?       @db.Text
   status     SessionStatus @default(ACTIVE)
 
   company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -131,12 +135,12 @@ model ChatSession {
 }
 
 model ChatInteraction {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  sessionId       String   @db.ObjectId
-  companyId       String   @db.ObjectId
-  customerId      String   @db.ObjectId
-  faqId           String?  @db.ObjectId
-  questionText    String
+  id              String   @id @default(cuid())
+  sessionId       String
+  companyId       String
+  customerId      String
+  faqId           String?
+  questionText    String   @db.Text
   answersSnapshot Json
   helpful         Boolean?
   createdAt       DateTime @default(now())
@@ -152,3 +156,4 @@ model ChatInteraction {
   @@index([createdAt])
   @@map("chat_interactions")
 }
+

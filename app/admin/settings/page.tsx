@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Eye,
 } from "lucide-react";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface CompanySettingsData {
   id: string;
@@ -44,7 +45,7 @@ export default function SettingsPage() {
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/settings");
+      const res = await apiGateway.get("/api/admin/settings");
       const data = await res.json();
       if (res.ok && data.company) {
         setSettings(data.company);
@@ -86,17 +87,13 @@ export default function SettingsPage() {
     setErrorMessage("");
 
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          logoUrl: logoUrl.trim() || null,
-          themeColor,
-          welcomeMessage: welcomeMessage.trim(),
-          contactInfo: contactInfo.trim() || null,
-          allowedDomains,
-        }),
+      const res = await apiGateway.put("/api/admin/settings", {
+        name: name.trim(),
+        logoUrl: logoUrl.trim() || null,
+        themeColor,
+        welcomeMessage: welcomeMessage.trim(),
+        contactInfo: contactInfo.trim() || null,
+        allowedDomains,
       });
 
       const data = await res.json();

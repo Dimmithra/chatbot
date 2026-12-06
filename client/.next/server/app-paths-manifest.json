@@ -1,0 +1,10 @@
+{
+  "/widget/[companyKey]/page": "app/widget/[companyKey]/page.js",
+  "/admin/login/page": "app/admin/login/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/admin/conversations/page": "app/admin/conversations/page.js",
+  "/admin/settings/page": "app/admin/settings/page.js",
+  "/admin/companies/page": "app/admin/companies/page.js",
+  "/admin/customers/page": "app/admin/customers/page.js",
+  "/admin/questions/page": "app/admin/questions/page.js"
+}

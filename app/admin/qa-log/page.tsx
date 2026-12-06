@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, Download, ThumbsUp, ThumbsDown } from "lucide-react";
 import DataTable, { Column } from "@/components/DataTable";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface QaLogRow {
   id: string;
@@ -42,7 +43,7 @@ export default function QaLogPage() {
         ...(startDate && { startDate }),
         ...(endDate && { endDate }),
       });
-      const res = await fetch(`/api/admin/qa-log?${q.toString()}`);
+      const res = await apiGateway.get(`/api/admin/qa-log?${q.toString()}`);
       const data = await res.json();
       if (res.ok) {
         setRows(data.data);
@@ -68,13 +69,15 @@ export default function QaLogPage() {
     return () => clearTimeout(t);
   }, [customerSearch, questionSearch]);
 
-  const exportUrl = `/api/admin/qa-log/export?${new URLSearchParams({
-    customer: customerSearch,
-    question: questionSearch,
-    helpful: helpfulFilter,
-    ...(startDate && { startDate }),
-    ...(endDate && { endDate }),
-  }).toString()}`;
+  const exportUrl = apiGateway.url(
+    `/api/admin/qa-log/export?${new URLSearchParams({
+      customer: customerSearch,
+      question: questionSearch,
+      helpful: helpfulFilter,
+      ...(startDate && { startDate }),
+      ...(endDate && { endDate }),
+    }).toString()}`
+  );
 
   const columns: Column<QaLogRow>[] = [
     {

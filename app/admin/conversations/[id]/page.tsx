@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Mail, Phone, Globe, Clock, User } from "lucide-react";
 import Transcript, { TranscriptInteraction } from "@/components/Transcript";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface SessionDetail {
   id: string;
@@ -35,7 +36,7 @@ export default function ConversationDetailPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/admin/conversations/${sessionId}`);
+        const res = await apiGateway.get(`/api/admin/conversations/${sessionId}`);
         const data = await res.json();
         if (res.ok) {
           setSession(data.session);

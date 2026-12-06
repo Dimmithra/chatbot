@@ -21,25 +21,88 @@ services:
       retries: 10
       start_period: 15s
 
-  # Next.js Application Service
-  app:
+  # Auth Microservice (/api/auth/*)
+  auth-service:
     build:
       context: .
-      dockerfile: Dockerfile
-    container_name: chatbot_app
+      dockerfile: services/auth-service/Dockerfile
+    container_name: chatbot_auth_service
     restart: always
-    ports:
-      - "3000:3000"
     environment:
+      PORT: 4001
       DATABASE_URL: "mongodb://${MONGO_INITDB_ROOT_USERNAME:-chatbot_user}:${MONGO_INITDB_ROOT_PASSWORD:-chatbot_pass}@db:27017/${MONGO_INITDB_DATABASE:-chatbot_db}?authSource=admin"
-      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-e405d4b47e45447ea875d9cfaecfc8a9fa67c9c22da2b7a9db720f182c68a4d2}
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-admin@example.com}
-      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-ChangeMe123!}
     depends_on:
       db:
         condition: service_healthy
+
+  # Chat Microservice (/api/chat/*)
+  chat-service:
+    build:
+      context: .
+      dockerfile: services/chat-service/Dockerfile
+    container_name: chatbot_chat_service
+    restart: always
+    environment:
+      PORT: 4002
+      DATABASE_URL: "mongodb://${MONGO_INITDB_ROOT_USERNAME:-chatbot_user}:${MONGO_INITDB_ROOT_PASSWORD:-chatbot_pass}@db:27017/${MONGO_INITDB_DATABASE:-chatbot_db}?authSource=admin"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Admin Microservice (/api/admin/*)
+  admin-service:
+    build:
+      context: .
+      dockerfile: services/admin-service/Dockerfile
+    container_name: chatbot_admin_service
+    restart: always
+    environment:
+      PORT: 4003
+      DATABASE_URL: "mongodb://${MONGO_INITDB_ROOT_USERNAME:-chatbot_user}:${MONGO_INITDB_ROOT_PASSWORD:-chatbot_pass}@db:27017/${MONGO_INITDB_DATABASE:-chatbot_db}?authSource=admin"
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-e405d4b47e45447ea875d9cfaecfc8a9fa67c9c22da2b7a9db720f182c68a4d2}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Client UI (Next.js App Router)
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    container_name: chatbot_client
+    restart: always
+    environment:
+      PORT: 3001
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_API_GATEWAY_URL: ${NEXT_PUBLIC_API_GATEWAY_URL:-}
+
+  # API Gateway (Single Entry Point connecting Client UI & All Microservices)
+  api_gateway:
+    build:
+      context: .
+      dockerfile: api_gateway/Dockerfile
+    container_name: chatbot_api_gateway
+    restart: always
+    ports:
+      - "3000:8080"
+    environment:
+      GATEWAY_PORT: 8080
+      GATEWAY_HOST: 0.0.0.0
+      CLIENT_SERVICE_URL: http://client:3001
+      AUTH_SERVICE_URL: http://auth-service:4001
+      CHAT_SERVICE_URL: http://chat-service:4002
+      ADMIN_SERVICE_URL: http://admin-service:4003
+      GATEWAY_RATE_LIMIT_MAX: ${GATEWAY_RATE_LIMIT_MAX:-120}
+      GATEWAY_TIMEOUT_MS: ${GATEWAY_TIMEOUT_MS:-30000}
+      GATEWAY_CORS_ORIGINS: ${GATEWAY_CORS_ORIGINS:-*}
+    depends_on:
+      - client
+      - auth-service
+      - chat-service
+      - admin-service
 
   # Optional Mongo Express UI (Run with: docker compose --profile dev up)
   mongo-express:

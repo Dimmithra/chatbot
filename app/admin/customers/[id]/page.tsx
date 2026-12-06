@@ -14,6 +14,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import Transcript, { TranscriptInteraction } from "@/components/Transcript";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface CustomerDetail {
   id: string;
@@ -48,7 +49,7 @@ export default function CustomerDetailPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/admin/customers/${customerId}`);
+        const res = await apiGateway.get(`/api/admin/customers/${customerId}`);
         const data = await res.json();
         if (res.ok) {
           setCustomer(data.customer);

@@ -50,7 +50,7 @@ export async function disconnectDB(): Promise<void> {
 }
 
 /**
- * Verify MongoDB connectivity using a lightweight ping command.
+ * Verify database connectivity (supports both MongoDB and MySQL).
  */
 export async function checkDatabaseConnection(): Promise<{
   ok: boolean;
@@ -58,7 +58,18 @@ export async function checkDatabaseConnection(): Promise<{
 }> {
   try {
     await connectDB();
-    await prisma.$runCommandRaw({ ping: 1 });
+    const provider = (process.env.DB_PROVIDER || "").toLowerCase();
+    const url = (process.env.DATABASE_URL || "").toLowerCase();
+    const isMongo =
+      provider === "mongodb" ||
+      (!provider &&
+        (url.startsWith("mongodb://") || url.startsWith("mongodb+srv://")));
+
+    if (isMongo) {
+      await (prisma as any).$runCommandRaw({ ping: 1 });
+    } else {
+      await (prisma as any).$queryRawUnsafe("SELECT 1");
+    }
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown database error";

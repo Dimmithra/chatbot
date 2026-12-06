@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, ExternalLink } from "lucide-react";
 import DataTable, { Column } from "@/components/DataTable";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface ConversationRow {
   id: string;
@@ -41,7 +42,7 @@ export default function ConversationsPage() {
         ...(startDate && { startDate }),
         ...(endDate && { endDate }),
       });
-      const res = await fetch(`/api/admin/conversations?${q.toString()}`);
+      const res = await apiGateway.get(`/api/admin/conversations?${q.toString()}`);
       const data = await res.json();
       if (res.ok) {
         setSessions(data.data);

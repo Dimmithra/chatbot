@@ -49,42 +49,115 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    /* Floating Chat Button */
+    /* Floating Chat Button - Modern Style */
     .tc-chat-button {
-      width: 60px;
-      height: 60px;
+      width: 62px;
+      height: 62px;
       border-radius: 50%;
-      background: #2563EB;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12);
-      border: none;
+      background: linear-gradient(135deg, #2563EB 0%, #4F46E5 55%, #7C3AED 100%);
+      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.38), 0 4px 12px rgba(15, 23, 42, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.25);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
       outline: none;
-      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background 0.25s ease;
       position: relative;
     }
 
+    .tc-chat-button::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.45), rgba(124, 58, 237, 0.45));
+      z-index: -1;
+      opacity: 0.6;
+      animation: tc-pulse 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    .tc-widget-container.tc-open .tc-chat-button::before {
+      animation: none;
+      opacity: 0;
+    }
+
+    @keyframes tc-pulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.55;
+      }
+      50% {
+        transform: scale(1.16);
+        opacity: 0;
+      }
+    }
+
     .tc-chat-button:hover {
-      transform: scale(1.08);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+      transform: translateY(-3px) scale(1.06);
+      box-shadow: 0 16px 36px rgba(37, 99, 235, 0.48), 0 6px 16px rgba(15, 23, 42, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.45);
     }
 
     .tc-chat-button:active {
-      transform: scale(0.96);
+      transform: scale(0.95);
+    }
+
+    .tc-status-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #10B981;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.5);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .tc-widget-container.tc-open .tc-status-dot {
+      opacity: 0;
+      transform: scale(0);
+    }
+
+    .tc-chat-tooltip {
+      position: absolute;
+      right: 74px;
+      top: 50%;
+      transform: translateY(-50%) translateX(8px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 12px;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .tc-widget-container:not(.tc-open) .tc-chat-button:hover + .tc-chat-tooltip {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
     }
 
     .tc-chat-button svg {
-      width: 28px;
-      height: 28px;
-      transition: transform 0.25s ease, opacity 0.2s ease;
+      width: 30px;
+      height: 30px;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
       fill: none;
       stroke: currentColor;
-      stroke-width: 2;
+      stroke-width: 1.9;
       stroke-linecap: round;
       stroke-linejoin: round;
+    }
+
+    .tc-chat-button:hover .tc-icon-chat {
+      transform: rotate(-6deg) scale(1.06);
     }
 
     .tc-chat-button .tc-icon-close {
@@ -170,12 +243,19 @@
   button.className = "tc-chat-button";
   button.setAttribute("aria-label", "Open support chat");
 
-  // Chat Bubble Icon
+  // Robot Icon
   var iconChat = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   iconChat.setAttribute("class", "tc-icon-chat");
   iconChat.setAttribute("viewBox", "0 0 24 24");
   iconChat.innerHTML =
-    '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>';
+    '<path d="M12 8V4H8"></path>' +
+    '<circle cx="8" cy="4" r="1" fill="currentColor" stroke="none"></circle>' +
+    '<rect width="16" height="12" x="4" y="8" rx="3"></rect>' +
+    '<path d="M2 14h2"></path>' +
+    '<path d="M20 14h2"></path>' +
+    '<circle cx="9.5" cy="13.5" r="1.2" fill="currentColor" stroke="none"></circle>' +
+    '<circle cx="14.5" cy="13.5" r="1.2" fill="currentColor" stroke="none"></circle>' +
+    '<path d="M9.5 17h5"></path>';
 
   // Close X Icon
   var iconClose = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -184,11 +264,22 @@
   iconClose.innerHTML =
     '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>';
 
+  // Online Status Dot
+  var statusDot = document.createElement("span");
+  statusDot.className = "tc-status-dot";
+
+  // Hover Tooltip
+  var tooltip = document.createElement("div");
+  tooltip.className = "tc-chat-tooltip";
+  tooltip.textContent = "Chat with us";
+
   button.appendChild(iconChat);
   button.appendChild(iconClose);
+  button.appendChild(statusDot);
 
   container.appendChild(panel);
   container.appendChild(button);
+  container.appendChild(tooltip);
   document.body.appendChild(container);
 
   // 4. Toggle Open / Close

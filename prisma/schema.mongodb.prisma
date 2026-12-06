@@ -1,0 +1,159 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  COMPANY_ADMIN
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+}
+
+model Company {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  publicKey      String   @unique
+  allowedDomains Json
+  themeColor     String   @default("#2563EB")
+  logoUrl        String?
+  welcomeMessage String
+  contactInfo    String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  users        User[]
+  faqs         Faq[]
+  customers    Customer[]
+  chatSessions ChatSession[]
+  interactions ChatInteraction[]
+
+  @@index([createdAt])
+  @@map("companies")
+}
+
+model User {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String?  @db.ObjectId
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(COMPANY_ADMIN)
+  createdAt    DateTime @default(now())
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Faq {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @db.ObjectId
+  question  String
+  category  String   @default("General")
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  answers           FaqAnswer[]       @relation("FaqAnswers")
+  linkedFromAnswers FaqAnswer[]       @relation("AnswerNextFaq")
+  interactions      ChatInteraction[]
+
+  @@index([companyId])
+  @@index([createdAt])
+  @@map("faqs")
+}
+
+model FaqAnswer {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  faqId     String   @db.ObjectId
+  nextFaqId String?  @db.ObjectId
+  answer    String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  faq     Faq  @relation("FaqAnswers", fields: [faqId], references: [id], onDelete: Cascade)
+  nextFaq Faq? @relation("AnswerNextFaq", fields: [nextFaqId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([faqId])
+  @@index([nextFaqId])
+  @@index([createdAt])
+  @@map("faq_answers")
+}
+
+model Customer {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String   @db.ObjectId
+  name        String
+  email       String?
+  mobile      String?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  totalChats  Int      @default(1)
+
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  chatSessions ChatSession[]
+  interactions ChatInteraction[]
+
+  @@index([companyId])
+  @@index([companyId, email])
+  @@index([companyId, mobile])
+  @@index([firstSeenAt])
+  @@map("customers")
+}
+
+model ChatSession {
+  id         String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String        @db.ObjectId
+  customerId String        @db.ObjectId
+  startedAt  DateTime      @default(now())
+  endedAt    DateTime?
+  pageUrl    String?
+  ipAddress  String?
+  userAgent  String?
+  status     SessionStatus @default(ACTIVE)
+
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer     Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  interactions ChatInteraction[]
+
+  @@index([companyId])
+  @@index([customerId])
+  @@index([startedAt])
+  @@map("chat_sessions")
+}
+
+model ChatInteraction {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId       String   @db.ObjectId
+  companyId       String   @db.ObjectId
+  customerId      String   @db.ObjectId
+  faqId           String?  @db.ObjectId
+  questionText    String
+  answersSnapshot Json
+  helpful         Boolean?
+  createdAt       DateTime @default(now())
+
+  session  ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  company  Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  faq      Faq?        @relation(fields: [faqId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([companyId])
+  @@index([customerId])
+  @@index([createdAt])
+  @@map("chat_interactions")
+}
+

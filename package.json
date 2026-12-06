@@ -3,13 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
-    "start": "next start",
+    "dev": "tsx --env-file-if-exists=.env api_gateway/dev.ts",
+    "dev:client": "npm --prefix client run dev",
+    "dev:auth": "tsx --env-file-if-exists=.env services/auth-service/src/server.ts",
+    "dev:chat": "tsx --env-file-if-exists=.env services/chat-service/src/server.ts",
+    "dev:admin": "tsx --env-file-if-exists=.env services/admin-service/src/server.ts",
+    "gateway": "tsx --env-file-if-exists=.env api_gateway/index.ts",
+    "build": "npm run db:generate && npm --prefix client run build",
+    "start": "tsx --env-file-if-exists=.env api_gateway/dev.ts",
     "lint": "next lint",
-    "db:push": "prisma db push",
+    "db:select": "tsx --env-file-if-exists=.env prisma/switch-db.ts",
+    "db:generate": "npm run db:select && prisma generate",
+    "db:push": "npm run db:select && prisma db push",
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "npm run db:generate"
   },
   "prisma": {
     "seed": "tsx --env-file-if-exists=.env prisma/seed.ts"

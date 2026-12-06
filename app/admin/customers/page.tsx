@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Download, Mail, Phone, ExternalLink } from "lucide-react";
 import DataTable, { Column } from "@/components/DataTable";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface CustomerRow {
   id: string;
@@ -37,7 +38,7 @@ export default function CustomersPage() {
         ...(startDate && { startDate }),
         ...(endDate && { endDate }),
       });
-      const res = await fetch(`/api/admin/customers?${q.toString()}`);
+      const res = await apiGateway.get(`/api/admin/customers?${q.toString()}`);
       const data = await res.json();
       if (res.ok) {
         setCustomers(data.data);
@@ -63,11 +64,13 @@ export default function CustomersPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const exportUrl = `/api/admin/customers/export?${new URLSearchParams({
-    search,
-    ...(startDate && { startDate }),
-    ...(endDate && { endDate }),
-  }).toString()}`;
+  const exportUrl = apiGateway.url(
+    `/api/admin/customers/export?${new URLSearchParams({
+      search,
+      ...(startDate && { startDate }),
+      ...(endDate && { endDate }),
+    }).toString()}`
+  );
 
   const columns: Column<CustomerRow>[] = [
     {

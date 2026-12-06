@@ -15,6 +15,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import Toast, { ToastMessage } from "@/components/Toast";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface FaqAnswerItem {
   id?: string;
@@ -66,7 +67,7 @@ export default function QuestionsManagementPage() {
         search,
         category: categoryFilter,
       });
-      const res = await fetch(`/api/admin/questions?${q.toString()}`);
+      const res = await apiGateway.get(`/api/admin/questions?${q.toString()}`);
       const data = await res.json();
       if (res.ok) {
         setQuestions(data.data || []);
@@ -153,19 +154,18 @@ export default function QuestionsManagementPage() {
         modalMode === "CREATE"
           ? "/api/admin/questions"
           : `/api/admin/questions/${editingId}`;
-      const method = modalMode === "CREATE" ? "POST" : "PUT";
+      const payload = {
+        question: formQuestion.trim(),
+        category: formCategory.trim() || "General",
+        sortOrder: formSortOrder,
+        isActive: formIsActive,
+        answers: validAnswers.map((answer) => ({ answer })),
+      };
 
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: formQuestion.trim(),
-          category: formCategory.trim() || "General",
-          sortOrder: formSortOrder,
-          isActive: formIsActive,
-          answers: validAnswers.map((answer) => ({ answer })),
-        }),
-      });
+      const res =
+        modalMode === "CREATE"
+          ? await apiGateway.post(url, payload)
+          : await apiGateway.put(url, payload);
 
       const data = await res.json();
       if (!res.ok) {
@@ -190,10 +190,8 @@ export default function QuestionsManagementPage() {
 
   const handleToggleActive = async (row: QuestionRow) => {
     try {
-      const res = await fetch(`/api/admin/questions/${row.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !row.isActive }),
+      const res = await apiGateway.put(`/api/admin/questions/${row.id}`, {
+        isActive: !row.isActive,
       });
       if (res.ok) {
         showToast(
@@ -215,10 +213,8 @@ export default function QuestionsManagementPage() {
     setQuestions(reordered);
 
     try {
-      await fetch("/api/admin/questions/reorder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderedIds: reordered.map((q) => q.id) }),
+      await apiGateway.post("/api/admin/questions/reorder", {
+        orderedIds: reordered.map((q) => q.id),
       });
       showToast("success", "Question order updated.");
     } catch {
@@ -229,9 +225,7 @@ export default function QuestionsManagementPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`/api/admin/questions/${id}`, {
-        method: "DELETE",
-      });
+      const res = await apiGateway.delete(`/api/admin/questions/${id}`);
       if (res.ok) {
         setDeleteConfirmId(null);
         showToast("success", "Question deleted.");

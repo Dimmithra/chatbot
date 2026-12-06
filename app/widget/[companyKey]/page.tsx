@@ -14,6 +14,7 @@ import ContactForm from "@/components/ContactForm";
 import QuestionList, { QuestionItem } from "@/components/QuestionList";
 import MessageBubble from "@/components/MessageBubble";
 import TypingIndicator from "@/components/TypingIndicator";
+import { apiGateway } from "@/lib/apiGateway";
 
 interface ChatBubble {
   id: string;
@@ -86,18 +87,7 @@ export default function ChatWidgetPage() {
       const sid = sessionIdRef.current;
       if (!sid || chatEndedRef.current) return;
 
-      const payload = JSON.stringify({ sessionId: sid });
-      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-        const blob = new Blob([payload], { type: "application/json" });
-        navigator.sendBeacon("/api/chat/end", blob);
-      } else {
-        fetch("/api/chat/end", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: payload,
-          keepalive: true,
-        }).catch(() => {});
-      }
+      apiGateway.sendBeacon("/api/chat/end", { sessionId: sid });
     };
 
     window.addEventListener("pagehide", autoEndOnClose);
@@ -127,7 +117,7 @@ export default function ChatWidgetPage() {
       }
 
       try {
-        const res = await fetch(
+        const res = await apiGateway.get(
           `/api/chat/company?companyKey=${encodeURIComponent(companyKey)}`
         );
         const data = await res.json();
@@ -147,7 +137,7 @@ export default function ChatWidgetPage() {
   const restoreSession = async (existingSessionId: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const res = await fetch(
+      const res = await apiGateway.get(
         `/api/chat/history?sessionId=${encodeURIComponent(existingSessionId)}`
       );
       const data = await res.json();
@@ -215,16 +205,12 @@ export default function ChatWidgetPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/chat/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyKey,
-          name: values.name,
-          email: values.email,
-          mobile: values.mobile,
-          pageUrl: typeof window !== "undefined" ? window.location.href : null,
-        }),
+      const res = await apiGateway.post("/api/chat/session", {
+        companyKey,
+        name: values.name,
+        email: values.email,
+        mobile: values.mobile,
+        pageUrl: typeof window !== "undefined" ? window.location.href : null,
       });
 
       const data = await res.json();
@@ -291,10 +277,9 @@ export default function ChatWidgetPage() {
     setIsBotTyping(true);
 
     try {
-      const res = await fetch("/api/chat/select", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, faqId: q.id }),
+      const res = await apiGateway.post("/api/chat/select", {
+        sessionId,
+        faqId: q.id,
       });
 
       const data = await res.json();
@@ -377,10 +362,9 @@ export default function ChatWidgetPage() {
     });
 
     try {
-      await fetch("/api/chat/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ interactionId, helpful }),
+      await apiGateway.post("/api/chat/feedback", {
+        interactionId,
+        helpful,
       });
     } catch {}
 
@@ -400,12 +384,7 @@ export default function ChatWidgetPage() {
   const handleEndChat = async () => {
     if (!sessionId || chatEnded) return;
     try {
-      await fetch("/api/chat/end", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
-        keepalive: true,
-      });
+      await apiGateway.post("/api/chat/end", { sessionId }, { keepalive: true });
     } catch {}
 
     try {
@@ -439,20 +418,7 @@ export default function ChatWidgetPage() {
   const handleCloseWidget = () => {
     // If closing the widget window while session is active, automatically save/end the session
     if (sessionId && !chatEnded) {
-      const payload = JSON.stringify({ sessionId });
-      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-        navigator.sendBeacon(
-          "/api/chat/end",
-          new Blob([payload], { type: "application/json" })
-        );
-      } else {
-        fetch("/api/chat/end", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: payload,
-          keepalive: true,
-        }).catch(() => {});
-      }
+      apiGateway.sendBeacon("/api/chat/end", { sessionId });
       try {
         sessionStorage.removeItem(storageKey);
       } catch {}
