@@ -44,7 +44,9 @@ export async function GET(req: NextRequest) {
     }
 
     const origin = req.headers.get("origin") || req.headers.get("referer");
-    if (!isDomainAllowed(origin, company.allowedDomains)) {
+    const appHost =
+      req.headers.get("x-forwarded-host") || req.headers.get("host");
+    if (!isDomainAllowed(origin, company.allowedDomains, appHost)) {
       return NextResponse.json(
         { error: "Domain is not authorized to embed this widget." },
         { status: 403 }

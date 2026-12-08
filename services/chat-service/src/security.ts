@@ -11,23 +11,39 @@ export function sanitizeText(input: string): string {
     .replace(/\//g, "&#x2F;");
 }
 
-export function isDomainAllowed(
-  requestUrlOrHeader: string | null | undefined,
-  allowedDomains: unknown
-): boolean {
-  if (!requestUrlOrHeader) {
-    return process.env.NODE_ENV !== "production";
-  }
-
-  let hostname = requestUrlOrHeader.toLowerCase();
+function extractHostname(value: string | null | undefined): string {
+  if (!value) return "";
+  const hostname = value.toLowerCase().trim();
   try {
     if (hostname.startsWith("http://") || hostname.startsWith("https://")) {
-      hostname = new URL(hostname).hostname;
-    } else {
-      hostname = hostname.split(":")[0];
+      return new URL(hostname).hostname;
     }
+    return hostname.split("/")[0].split(":")[0];
   } catch {
-    hostname = hostname.replace(/https?:\/\//, "").split("/")[0].split(":")[0];
+    return hostname.replace(/https?:\/\//, "").split("/")[0].split(":")[0];
+  }
+}
+
+export function isDomainAllowed(
+  requestUrlOrHeader: string | null | undefined,
+  allowedDomains: unknown,
+  appHostHeader?: string | null
+): boolean {
+  if (!requestUrlOrHeader) {
+    return true;
+  }
+
+  const hostname = extractHostname(requestUrlOrHeader);
+  const appHost = extractHostname(appHostHeader);
+  const envAppHost = extractHostname(
+    process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL
+  );
+
+  if (
+    (appHost && hostname === appHost) ||
+    (envAppHost && hostname === envAppHost)
+  ) {
+    return true;
   }
 
   let domainsList: string[] = [];

@@ -16,27 +16,41 @@ export function sanitizeText(input: string): string {
     .replace(/\//g, "&#x2F;");
 }
 
-export function isDomainAllowed(
-  requestUrlOrHeader: string | null | undefined,
-  allowedDomains: string[] | any
-): boolean {
-  if (!requestUrlOrHeader) {
-    // If no origin or referer (e.g. direct test or server-to-server), allow localhost in dev
-    return process.env.NODE_ENV !== "production";
-  }
-
-  // Parse hostname from URL or header
-  let hostname = requestUrlOrHeader.toLowerCase();
+function extractHostname(value: string | null | undefined): string {
+  if (!value) return "";
+  let hostname = value.toLowerCase().trim();
   try {
     if (hostname.startsWith("http://") || hostname.startsWith("https://")) {
-      const url = new URL(hostname);
-      hostname = url.hostname;
-    } else {
-      // It might be pure domain:port
-      hostname = hostname.split(":")[0];
+      return new URL(hostname).hostname;
     }
+    return hostname.split("/")[0].split(":")[0];
   } catch {
-    hostname = hostname.replace(/https?:\/\//, "").split("/")[0].split(":")[0];
+    return hostname.replace(/https?:\/\//, "").split("/")[0].split(":")[0];
+  }
+}
+
+export function isDomainAllowed(
+  requestUrlOrHeader: string | null | undefined,
+  allowedDomains: string[] | any,
+  appHostHeader?: string | null
+): boolean {
+  if (!requestUrlOrHeader) {
+    // If no origin or referer (e.g. direct test or server-to-server), allow
+    return true;
+  }
+
+  const hostname = extractHostname(requestUrlOrHeader);
+  const appHost = extractHostname(appHostHeader);
+  const envAppHost = extractHostname(
+    process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL
+  );
+
+  // Always allow same-origin requests (e.g. Settings Live Preview & direct widget URL)
+  if (
+    (appHost && hostname === appHost) ||
+    (envAppHost && hostname === envAppHost)
+  ) {
+    return true;
   }
 
   let domainsList: string[] = [];

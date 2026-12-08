@@ -36,7 +36,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Company not found." }, { status: 404 });
     }
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const reqHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const reqProto = req.headers.get("x-forwarded-proto") || "https";
+    const configuredAppUrl = (process.env.NEXT_PUBLIC_APP_URL || "").trim();
+    const isLocalConfigured =
+      !configuredAppUrl || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(configuredAppUrl);
+    const appUrl =
+      !isLocalConfigured
+        ? configuredAppUrl.replace(/\/+$/, "")
+        : reqHost
+        ? `${reqProto}://${reqHost}`
+        : "http://localhost:3000";
     const embedScript = `<script src="${appUrl}/widget.js" data-company-key="${company.publicKey}" async></script>`;
     const iframeCode = `<iframe src="${appUrl}/widget/${company.publicKey}" style="width: 380px; height: 600px; border: none; border-radius: 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.15);" allow="clipboard-write"></iframe>`;
 

@@ -150,7 +150,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       const origin = getHeader(req, "origin") || getHeader(req, "referer");
-      if (!isDomainAllowed(origin, company.allowedDomains)) {
+      const appHost =
+        getHeader(req, "x-forwarded-host") || getHeader(req, "host");
+      if (!isDomainAllowed(origin, company.allowedDomains, appHost)) {
         return sendJson(res, 403, {
           error: "Domain is not authorized to embed this widget.",
         });
@@ -222,7 +224,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       const origin = getHeader(req, "origin") || getHeader(req, "referer");
-      if (!isDomainAllowed(origin, company.allowedDomains)) {
+      const appHost =
+        getHeader(req, "x-forwarded-host") || getHeader(req, "host");
+      if (!isDomainAllowed(origin, company.allowedDomains, appHost)) {
         return sendJson(res, 403, {
           error:
             "Access denied. Domain is not authorized to embed this chat widget.",
