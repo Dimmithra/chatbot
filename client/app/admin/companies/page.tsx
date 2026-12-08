@@ -13,6 +13,7 @@ import {
   AlertCircle,
   X,
   Key,
+  Trash2,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -54,6 +55,8 @@ export default function CompaniesManagementPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<CompanyItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const role = (session?.user as any)?.role;
 
@@ -80,8 +83,9 @@ export default function CompaniesManagementPage() {
     fetchCompanies();
   }, [role]);
 
-  // Toggle company active
+  // Toggle company active (Super Admin only)
   const handleToggleActive = async (c: CompanyItem) => {
+    if (role !== "SUPER_ADMIN") return;
     try {
       await apiGateway.put(`/api/admin/companies/${c.id}`, {
         isActive: !c.isActive,
@@ -89,6 +93,23 @@ export default function CompaniesManagementPage() {
       fetchCompanies();
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  // Delete company permanently (Super Admin only)
+  const handleDeleteCompany = async () => {
+    if (role !== "SUPER_ADMIN" || !deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await apiGateway.delete(`/api/admin/companies/${deleteTarget.id}`);
+      if (res.ok) {
+        setDeleteTarget(null);
+        fetchCompanies();
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -253,12 +274,24 @@ export default function CompaniesManagementPage() {
                     </td>
 
                     <td className="py-4 px-6 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleToggleActive(c)}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-                      >
-                        {c.isActive ? "Deactivate" : "Activate"}
-                      </button>
+                      {role === "SUPER_ADMIN" && (
+                        <div className="inline-flex items-center justify-end space-x-2">
+                          <button
+                            onClick={() => handleToggleActive(c)}
+                            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                          >
+                            {c.isActive ? "Deactivate" : "Activate"}
+                          </button>
+                          <button
+                            onClick={() => setDeleteTarget(c)}
+                            aria-label={`Delete ${c.name}`}
+                            className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -382,6 +415,42 @@ export default function CompaniesManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE COMPANY CONFIRM MODAL (SUPER ADMIN ONLY) */}
+      {deleteTarget && role === "SUPER_ADMIN" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div className="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900 mb-2">
+              Delete &ldquo;{deleteTarget.name}&rdquo;?
+            </h3>
+            <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+              This will permanently delete this company along with its admin accounts, FAQs, customers, and chat history. This action cannot be undone.
+            </p>
+            <div className="flex space-x-3">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteCompany}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center space-x-1.5 disabled:opacity-60"
+              >
+                {deleting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>Delete Company</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

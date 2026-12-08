@@ -6,8 +6,8 @@ async function main() {
   const prisma = await connectDB();
   console.log("Seeding database...");
 
-  const superAdminEmail = process.env.SUPER_ADMIN_EMAIL || "admin@example.com";
-  const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD || "ChangeMe123!";
+  const superAdminEmail = process.env.SUPER_ADMIN_EMAIL || "millend49@gmail.com";
+  const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD || "Dimmi@1243";
   const superAdminHash = await bcrypt.hash(superAdminPassword, 10);
 
   // Create or update Super Admin
