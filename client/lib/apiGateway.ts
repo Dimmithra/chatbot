@@ -7,7 +7,17 @@
  */
 
 export function getGatewayBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_GATEWAY_URL || "";
+  const configured = (process.env.NEXT_PUBLIC_API_GATEWAY_URL || "").trim();
+  if (!configured) return "";
+
+  if (
+    typeof window !== "undefined" &&
+    !["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(configured)
+  ) {
+    return "";
+  }
+
   return configured.replace(/\/+$/, "");
 }
 
