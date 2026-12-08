@@ -17,7 +17,7 @@ function startProcess(
   command: string,
   args: string[],
   cwd: string,
-  env: NodeJS.ProcessEnv
+  env: Record<string, string | undefined>
 ) {
   const proc = spawn(command, args, {
     cwd,

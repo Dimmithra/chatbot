@@ -62,6 +62,14 @@ export async function GET(req: NextRequest) {
         welcomeMessage: company.welcomeMessage,
         contactInfo: company.contactInfo,
         isActive: company.isActive,
+        dailyEmailEnabled: company.dailyEmailEnabled,
+        reportEmail: company.reportEmail || "",
+        dailyWhatsappEnabled: company.dailyWhatsappEnabled,
+        reportWhatsapp: company.reportWhatsapp || "",
+        reportIntervalHours: company.reportIntervalHours || 24,
+        lastReportSentAt: company.lastReportSentAt
+          ? company.lastReportSentAt.toISOString()
+          : null,
       },
       embedScript,
       iframeCode,
@@ -112,7 +120,26 @@ export async function PUT(req: NextRequest) {
       welcomeMessage,
       contactInfo,
       allowedDomains,
+      dailyEmailEnabled,
+      reportEmail,
+      dailyWhatsappEnabled,
+      reportWhatsapp,
+      reportIntervalHours,
     } = parseResult.data;
+
+    if (dailyEmailEnabled && !reportEmail?.trim()) {
+      return NextResponse.json(
+        { error: "Please enter a target email address when Email Reports are enabled." },
+        { status: 400 }
+      );
+    }
+
+    if (dailyWhatsappEnabled && !reportWhatsapp?.trim()) {
+      return NextResponse.json(
+        { error: "Please enter a target WhatsApp number when WhatsApp Reports are enabled." },
+        { status: 400 }
+      );
+    }
 
     const updated = await prisma.company.update({
       where: { id: targetCompanyId },
@@ -123,6 +150,11 @@ export async function PUT(req: NextRequest) {
         welcomeMessage,
         contactInfo: contactInfo || null,
         allowedDomains,
+        dailyEmailEnabled: Boolean(dailyEmailEnabled),
+        reportEmail: reportEmail?.trim() || null,
+        dailyWhatsappEnabled: Boolean(dailyWhatsappEnabled),
+        reportWhatsapp: reportWhatsapp?.trim() || null,
+        reportIntervalHours: reportIntervalHours ?? 24,
       },
     });
 

@@ -61,6 +61,17 @@ export async function POST(req: NextRequest) {
       include: {
         answers: {
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          include: {
+            nextFaq: {
+              select: {
+                id: true,
+                question: true,
+                category: true,
+                sortOrder: true,
+                isActive: true,
+              },
+            },
+          },
         },
       },
     });
@@ -73,6 +84,19 @@ export async function POST(req: NextRequest) {
     }
 
     const answersList = faq.answers.map((a) => a.answer);
+    const answerOptions = faq.answers.map((a) => ({
+      id: a.id,
+      answer: a.answer,
+      nextFaq:
+        a.nextFaq && a.nextFaq.isActive
+          ? {
+              id: a.nextFaq.id,
+              question: a.nextFaq.question,
+              category: a.nextFaq.category,
+              sortOrder: a.nextFaq.sortOrder,
+            }
+          : null,
+    }));
 
     // Save ChatInteraction with immutable text snapshots
     const interaction = await prisma.chatInteraction.create({
@@ -90,6 +114,7 @@ export async function POST(req: NextRequest) {
       interactionId: interaction.id,
       question: faq.question,
       answers: answersList,
+      answerOptions,
       createdAt: interaction.createdAt.toISOString(),
     });
   } catch (err) {

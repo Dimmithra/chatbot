@@ -59,6 +59,8 @@ export async function PUT(
           create: answers.map((a, idx) => ({
             answer: a.answer.trim(),
             sortOrder: idx + 1,
+            nextFaqId:
+              a.nextFaqId && a.nextFaqId !== faqId ? a.nextFaqId : null,
           })),
         },
       },

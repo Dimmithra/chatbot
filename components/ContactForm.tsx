@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { MessageCircle, RefreshCw, AlertCircle, User, Mail, Phone } from "lucide-react";
+import { ArrowRight, RefreshCw, AlertCircle, User, Mail, Phone } from "lucide-react";
 
 interface ContactFormProps {
   themeColor: string;
@@ -68,11 +68,11 @@ export default function ContactForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3.5 text-left" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-3 text-left" noValidate>
       {(serverError || errors.contact) && (
         <div
           role="alert"
-          className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2"
+          className="p-3 bg-red-50/90 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2"
         >
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
           <span>{serverError || errors.contact}</span>
@@ -81,8 +81,8 @@ export default function ContactForm({
 
       {/* Full Name */}
       <div>
-        <div className="relative">
-          <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+        <div className="relative group">
+          <User className="w-4 h-4 text-slate-400 group-focus-within:text-slate-600 absolute left-3.5 top-3.5 pointer-events-none transition-colors" />
           <input
             id="contact-name"
             type="text"
@@ -94,10 +94,10 @@ export default function ContactForm({
             placeholder=" "
             maxLength={50}
             aria-label="Full name"
-            className={`peer w-full pl-10 pr-3.5 pt-5 pb-2 rounded-2xl border text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 transition-all ${
+            className={`peer w-full pl-10 pr-3.5 pt-5 pb-2 rounded-2xl border text-sm text-slate-900 bg-slate-50/80 hover:bg-white focus:bg-white focus:outline-none focus:ring-2 transition-all ${
               errors.name
                 ? "border-red-300 focus:ring-red-400"
-                : "border-slate-200 focus:border-transparent"
+                : "border-slate-200/90 focus:border-transparent"
             }`}
             style={
               !errors.name
@@ -119,8 +119,8 @@ export default function ContactForm({
 
       {/* Email */}
       <div>
-        <div className="relative">
-          <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+        <div className="relative group">
+          <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-slate-600 absolute left-3.5 top-3.5 pointer-events-none transition-colors" />
           <input
             id="contact-email"
             type="email"
@@ -133,10 +133,10 @@ export default function ContactForm({
             }}
             placeholder=" "
             aria-label="Email address"
-            className={`peer w-full pl-10 pr-3.5 pt-5 pb-2 rounded-2xl border text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 transition-all ${
+            className={`peer w-full pl-10 pr-3.5 pt-5 pb-2 rounded-2xl border text-sm text-slate-900 bg-slate-50/80 hover:bg-white focus:bg-white focus:outline-none focus:ring-2 transition-all ${
               errors.email
                 ? "border-red-300 focus:ring-red-400"
-                : "border-slate-200 focus:border-transparent"
+                : "border-slate-200/90 focus:border-transparent"
             }`}
             style={
               !errors.email
@@ -158,8 +158,8 @@ export default function ContactForm({
 
       {/* Mobile */}
       <div>
-        <div className="relative">
-          <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+        <div className="relative group">
+          <Phone className="w-4 h-4 text-slate-400 group-focus-within:text-slate-600 absolute left-3.5 top-3.5 pointer-events-none transition-colors" />
           <input
             id="contact-mobile"
             type="tel"
@@ -175,10 +175,10 @@ export default function ContactForm({
             placeholder=" "
             maxLength={16}
             aria-label="Mobile number"
-            className={`peer w-full pl-10 pr-3.5 pt-5 pb-2 rounded-2xl border text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 transition-all ${
+            className={`peer w-full pl-10 pr-3.5 pt-5 pb-2 rounded-2xl border text-sm text-slate-900 bg-slate-50/80 hover:bg-white focus:bg-white focus:outline-none focus:ring-2 transition-all ${
               errors.mobile
                 ? "border-red-300 focus:ring-red-400"
-                : "border-slate-200 focus:border-transparent"
+                : "border-slate-200/90 focus:border-transparent"
             }`}
             style={
               !errors.mobile
@@ -196,7 +196,7 @@ export default function ContactForm({
         {errors.mobile && (
           <p className="mt-1 text-xs text-red-600 font-medium pl-1">{errors.mobile}</p>
         )}
-        <p className="mt-1 text-[11px] text-slate-400 pl-1">
+        <p className="mt-1.5 text-[11px] text-slate-400 pl-1">
           Provide at least an email or mobile number.
         </p>
       </div>
@@ -204,8 +204,11 @@ export default function ContactForm({
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full py-3.5 px-4 rounded-2xl text-white font-semibold text-sm shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-60"
-        style={{ backgroundColor: themeColor }}
+        className="w-full py-3.5 px-4 rounded-2xl text-white font-semibold text-sm shadow-lg hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-60 disabled:hover:translate-y-0 mt-1"
+        style={{
+          background: `linear-gradient(135deg, ${themeColor} 0%, #4F46E5 100%)`,
+          boxShadow: `0 10px 24px -6px ${themeColor}80`,
+        }}
       >
         {isLoading ? (
           <>
@@ -215,7 +218,7 @@ export default function ContactForm({
         ) : (
           <>
             <span>Start Chat</span>
-            <MessageCircle className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4" />
           </>
         )}
       </button>

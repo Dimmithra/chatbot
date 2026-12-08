@@ -1,5 +1,5 @@
 datasource db {
-  provider = "mysql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
@@ -18,14 +18,14 @@ enum SessionStatus {
 }
 
 model Company {
-  id             String   @id @default(cuid())
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
   name           String
   publicKey      String   @unique
   allowedDomains Json
-  themeColor           String    @default("#2563EB")
-  logoUrl              String?   @db.MediumText
-  welcomeMessage       String    @db.Text
-  contactInfo          String?   @db.Text
+  themeColor     String   @default("#2563EB")
+  logoUrl        String?
+  welcomeMessage String
+  contactInfo          String?
   isActive             Boolean   @default(true)
   dailyEmailEnabled    Boolean   @default(false)
   reportEmail          String?
@@ -46,8 +46,8 @@ model Company {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  companyId    String?
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String?  @db.ObjectId
   name         String
   email        String   @unique
   passwordHash String
@@ -62,9 +62,9 @@ model User {
 }
 
 model Faq {
-  id        String   @id @default(cuid())
-  companyId String
-  question  String   @db.Text
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @db.ObjectId
+  question  String
   category  String   @default("General")
   sortOrder Int      @default(0)
   isActive  Boolean  @default(true)
@@ -82,10 +82,10 @@ model Faq {
 }
 
 model FaqAnswer {
-  id        String   @id @default(cuid())
-  faqId     String
-  nextFaqId String?
-  answer    String   @db.Text
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  faqId     String   @db.ObjectId
+  nextFaqId String?  @db.ObjectId
+  answer    String
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 
@@ -99,8 +99,8 @@ model FaqAnswer {
 }
 
 model Customer {
-  id          String   @id @default(cuid())
-  companyId   String
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String   @db.ObjectId
   name        String
   email       String?
   mobile      String?
@@ -120,14 +120,14 @@ model Customer {
 }
 
 model ChatSession {
-  id         String        @id @default(cuid())
-  companyId  String
-  customerId String
+  id         String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String        @db.ObjectId
+  customerId String        @db.ObjectId
   startedAt  DateTime      @default(now())
   endedAt    DateTime?
-  pageUrl    String?       @db.Text
+  pageUrl    String?
   ipAddress  String?
-  userAgent  String?       @db.Text
+  userAgent  String?
   status     SessionStatus @default(ACTIVE)
 
   company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -141,12 +141,12 @@ model ChatSession {
 }
 
 model ChatInteraction {
-  id              String   @id @default(cuid())
-  sessionId       String
-  companyId       String
-  customerId      String
-  faqId           String?
-  questionText    String   @db.Text
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId       String   @db.ObjectId
+  companyId       String   @db.ObjectId
+  customerId      String   @db.ObjectId
+  faqId           String?  @db.ObjectId
+  questionText    String
   answersSnapshot Json
   helpful         Boolean?
   createdAt       DateTime @default(now())

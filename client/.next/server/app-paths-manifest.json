@@ -1,10 +1,1 @@
-{
-  "/widget/[companyKey]/page": "app/widget/[companyKey]/page.js",
-  "/admin/customers/page": "app/admin/customers/page.js",
-  "/admin/page": "app/admin/page.js",
-  "/admin/customers/[id]/page": "app/admin/customers/[id]/page.js",
-  "/admin/settings/page": "app/admin/settings/page.js",
-  "/admin/questions/page": "app/admin/questions/page.js",
-  "/admin/qa-log/page": "app/admin/qa-log/page.js",
-  "/admin/conversations/page": "app/admin/conversations/page.js"
-}
+{}

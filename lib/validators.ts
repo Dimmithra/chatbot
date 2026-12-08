@@ -101,6 +101,8 @@ export const questionSchema = z.object({
           .trim()
           .min(1, "Answer text cannot be empty")
           .max(5000, "Answer is too long"),
+        nextFaqId: z.string().optional().nullable(),
+        nextQuestion: z.string().optional().nullable(),
       })
     )
     .min(2, "Every question must have at least 2 predefined answers"),
@@ -119,7 +121,21 @@ export const companySettingsSchema = z.object({
     .max(100),
   logoUrl: z
     .string()
-    .url("Must be a valid URL")
+    .refine(
+      (val) => {
+        if (!val) return true;
+        if (val.startsWith("data:image/")) {
+          return val.length <= 2_000_000;
+        }
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      },
+      { message: "Must be a valid image upload (Base64) or http(s) URL" }
+    )
     .or(z.literal(""))
     .optional()
     .nullable(),
@@ -134,6 +150,32 @@ export const companySettingsSchema = z.object({
   allowedDomains: z
     .array(z.string().trim())
     .min(1, "At least one allowed domain must be specified"),
+  dailyEmailEnabled: z.boolean().optional().default(false),
+  reportEmail: z
+    .string()
+    .trim()
+    .email("Report email must be a valid email address")
+    .or(z.literal(""))
+    .optional()
+    .nullable(),
+  dailyWhatsappEnabled: z.boolean().optional().default(false),
+  reportWhatsapp: z
+    .string()
+    .trim()
+    .regex(
+      /^\+?\d{9,15}$/,
+      "WhatsApp number must be 9-15 digits (optional leading +)"
+    )
+    .or(z.literal(""))
+    .optional()
+    .nullable(),
+  reportIntervalHours: z.coerce
+    .number()
+    .int()
+    .min(1, "Interval must be between 1 and 24 hours")
+    .max(24, "Interval must be between 1 and 24 hours")
+    .optional()
+    .default(24),
 });
 
 // --- Super Admin Company Management Schema ---

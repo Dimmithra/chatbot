@@ -13,13 +13,27 @@ import {
   AlertCircle,
   ArrowUp,
   ArrowDown,
+  Upload,
+  Download,
+  FileSpreadsheet,
 } from "lucide-react";
 import Toast, { ToastMessage } from "@/components/Toast";
 import { apiGateway } from "@/lib/apiGateway";
+import {
+  downloadQuestionTemplateCsv,
+  parseQuestionSpreadsheet,
+  type SpreadsheetParseResult,
+} from "@/lib/excelParser";
 
 interface FaqAnswerItem {
   id?: string;
   answer: string;
+  nextFaqId?: string | null;
+}
+
+interface AnswerFormItem {
+  answer: string;
+  nextFaqId: string | null;
 }
 
 interface QuestionRow {
@@ -48,12 +62,23 @@ export default function QuestionsManagementPage() {
   const [formCategory, setFormCategory] = useState("General");
   const [formIsActive, setFormIsActive] = useState(true);
   const [formSortOrder, setFormSortOrder] = useState(0);
-  const [formAnswers, setFormAnswers] = useState<string[]>(["", ""]);
+  const [formAnswers, setFormAnswers] = useState<AnswerFormItem[]>([
+    { answer: "", nextFaqId: null },
+    { answer: "", nextFaqId: null },
+  ]);
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  // Excel / CSV Bulk Import state
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState("");
+  const [importResult, setImportResult] =
+    useState<SpreadsheetParseResult | null>(null);
+  const [importError, setImportError] = useState("");
+  const [importing, setImporting] = useState(false);
 
   const showToast = (type: "success" | "error", text: string) => {
     setToast({ type, text });
@@ -96,7 +121,10 @@ export default function QuestionsManagementPage() {
     setFormCategory("General");
     setFormIsActive(true);
     setFormSortOrder(questions.length + 1);
-    setFormAnswers(["", ""]);
+    setFormAnswers([
+      { answer: "", nextFaqId: null },
+      { answer: "", nextFaqId: null },
+    ]);
     setFormError("");
     setIsModalOpen(true);
   };
@@ -108,8 +136,15 @@ export default function QuestionsManagementPage() {
     setFormCategory(row.category);
     setFormIsActive(row.isActive);
     setFormSortOrder(row.sortOrder);
-    const ansTexts = row.answers.map((a) => a.answer);
-    setFormAnswers(ansTexts.length >= 2 ? ansTexts : [...ansTexts, ""]);
+    const ansItems: AnswerFormItem[] = row.answers.map((a) => ({
+      answer: a.answer,
+      nextFaqId: a.nextFaqId ?? null,
+    }));
+    setFormAnswers(
+      ansItems.length >= 2
+        ? ansItems
+        : [...ansItems, { answer: "", nextFaqId: null }]
+    );
     setFormError("");
     setIsModalOpen(true);
   };
@@ -135,8 +170,11 @@ export default function QuestionsManagementPage() {
     setFormError("");
 
     const validAnswers = formAnswers
-      .map((a) => a.trim())
-      .filter((a) => a.length > 0);
+      .map((a) => ({
+        answer: a.answer.trim(),
+        nextFaqId: a.nextFaqId || null,
+      }))
+      .filter((a) => a.answer.length > 0);
 
     if (!formQuestion.trim()) {
       setFormError("Question text is required.");
@@ -159,7 +197,7 @@ export default function QuestionsManagementPage() {
         category: formCategory.trim() || "General",
         sortOrder: formSortOrder,
         isActive: formIsActive,
-        answers: validAnswers.map((answer) => ({ answer })),
+        answers: validAnswers,
       };
 
       const res =
@@ -236,6 +274,69 @@ export default function QuestionsManagementPage() {
     }
   };
 
+  const openImportModal = () => {
+    setImportFileName("");
+    setImportResult(null);
+    setImportError("");
+    setIsImportOpen(true);
+  };
+
+  const handleSpreadsheetUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImportError("");
+    setImportResult(null);
+    setImportFileName(file.name);
+
+    try {
+      const parsed = await parseQuestionSpreadsheet(file);
+      setImportResult(parsed);
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : "Failed to read spreadsheet."
+      );
+    }
+  };
+
+  const handleBulkImport = async () => {
+    if (!importResult || importResult.validRows.length === 0) return;
+    setImporting(true);
+    setImportError("");
+
+    try {
+      const res = await apiGateway.post("/api/admin/questions/bulk", {
+        questions: importResult.validRows.map((row) => ({
+          question: row.question,
+          category: row.category,
+          isActive: row.isActive,
+          answers: row.answers,
+        })),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setImportError(data.error || "Failed to import questions.");
+        return;
+      }
+
+      setIsImportOpen(false);
+      showToast(
+        "success",
+        `Imported ${data.createdCount} question${
+          data.createdCount === 1 ? "" : "s"
+        }${data.linkedCount ? ` (${data.linkedCount} follow-up links)` : ""}.`
+      );
+      fetchQuestions();
+    } catch {
+      setImportError("Network error while importing questions.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -248,13 +349,23 @@ export default function QuestionsManagementPage() {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Question</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            onClick={openImportModal}
+            className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl shadow-xs transition-all"
+          >
+            <Upload className="w-4 h-4 text-emerald-600" />
+            <span>Upload Excel / CSV</span>
+          </button>
+
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Question</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -303,8 +414,105 @@ export default function QuestionsManagementPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {questions.map((row, idx) => (
+                <div key={row.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-slate-900 leading-snug">
+                        {row.question}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
+                          {row.category}
+                        </span>
+                        <button
+                          onClick={() => handleToggleActive(row)}
+                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            row.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {row.isActive ? (
+                            <>
+                              <CheckCircle className="w-3 h-3" />
+                              <span>Active</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-3 h-3" />
+                              <span>Inactive</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0 || Boolean(search || categoryFilter)}
+                        onClick={() => handleMoveQuestion(idx, -1)}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        title="Move up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          idx === questions.length - 1 ||
+                          Boolean(search || categoryFilter)
+                        }
+                        onClick={() => handleMoveQuestion(idx, 1)}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        title="Move down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    {row.answers.map((a, aIdx) => (
+                      <div
+                        key={a.id || aIdx}
+                        className="text-xs text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 line-clamp-2"
+                      >
+                        <span className="font-semibold text-slate-400 mr-1.5">
+                          #{aIdx + 1}
+                        </span>
+                        {a.answer}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-end space-x-2 pt-1">
+                    <button
+                      onClick={() => openEditModal(row)}
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      onClick={() => setDeleteConfirmId(row.id)}
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="py-3.5 px-4 w-20">Order</th>
@@ -413,7 +621,8 @@ export default function QuestionsManagementPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -495,7 +704,12 @@ export default function QuestionsManagementPage() {
                   </label>
                   <button
                     type="button"
-                    onClick={() => setFormAnswers([...formAnswers, ""])}
+                    onClick={() =>
+                      setFormAnswers([
+                        ...formAnswers,
+                        { answer: "", nextFaqId: null },
+                      ])
+                    }
                     className="inline-flex items-center space-x-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -544,15 +758,41 @@ export default function QuestionsManagementPage() {
                       <textarea
                         rows={2}
                         required
-                        value={ans}
+                        value={ans.answer}
                         onChange={(e) => {
                           const next = [...formAnswers];
-                          next[idx] = e.target.value;
+                          next[idx] = { ...next[idx], answer: e.target.value };
                           setFormAnswers(next);
                         }}
                         placeholder={`Enter answer message #${idx + 1}...`}
                         className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
+                      <div>
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                          Follow-up Question when selected (optional)
+                        </label>
+                        <select
+                          value={ans.nextFaqId || ""}
+                          onChange={(e) => {
+                            const next = [...formAnswers];
+                            next[idx] = {
+                              ...next[idx],
+                              nextFaqId: e.target.value || null,
+                            };
+                            setFormAnswers(next);
+                          }}
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="">None (no follow-up question)</option>
+                          {questions
+                            .filter((q) => q.id !== editingId)
+                            .map((q) => (
+                              <option key={q.id} value={q.id}>
+                                {q.question}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -605,6 +845,161 @@ export default function QuestionsManagementPage() {
                 className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl"
               >
                 Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXCEL / CSV BULK IMPORT MODAL */}
+      {isImportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <FileSpreadsheet className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Upload Excel / CSV Questions
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Each question row must include at least 2 answers (answer1, answer2, ...).
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsImportOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
+                <div className="text-xs text-slate-600">
+                  <p className="font-semibold text-slate-800">
+                    Required columns: <code className="text-blue-600">question</code>,{" "}
+                    <code className="text-blue-600">answer1</code>,{" "}
+                    <code className="text-blue-600">answer2</code>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Optional: <code>category</code>, <code>answer3</code>, <code>answer4</code>..., <code>isActive</code>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={downloadQuestionTemplateCsv}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Download Template</span>
+                </button>
+              </div>
+
+              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-2xl bg-slate-50/50 hover:bg-blue-50/30 cursor-pointer transition-colors">
+                <Upload className="w-6 h-6 text-slate-400 mb-2" />
+                <span className="text-xs font-semibold text-slate-700">
+                  {importFileName || "Click to choose an Excel (.xlsx) or .csv file"}
+                </span>
+                <span className="text-[11px] text-slate-400 mt-0.5">
+                  All 2+ answers per question will be returned when selected in chat
+                </span>
+                <input
+                  type="file"
+                  accept=".xlsx,.csv"
+                  onChange={handleSpreadsheetUpload}
+                  className="hidden"
+                />
+              </label>
+
+              {importError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center space-x-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                  <span>{importError}</span>
+                </div>
+              )}
+
+              {importResult && (
+                <div className="space-y-3">
+                  <div className="flex items-center space-x-3 text-xs">
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
+                      {importResult.validRows.length} valid
+                    </span>
+                    {importResult.invalidRows.length > 0 && (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold border border-amber-200">
+                        {importResult.invalidRows.length} skipped (need 2+ answers)
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    {importResult.validRows.map((row) => (
+                      <div key={row.rowNumber} className="p-3 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900">
+                            {row.question}
+                          </span>
+                          <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-semibold shrink-0">
+                            {row.category} • {row.answers.length} answers
+                          </span>
+                        </div>
+                        <ul className="text-[11px] text-slate-500 space-y-0.5 pl-3 list-disc">
+                          {row.answers.map((a, idx) => (
+                            <li key={idx} className="truncate">
+                              <span>{a.answer}</span>
+                              {a.nextQuestion && (
+                                <span className="ml-1.5 text-blue-600 font-medium">
+                                  → {a.nextQuestion}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                    {importResult.invalidRows.map((row) => (
+                      <div
+                        key={`err-${row.rowNumber}`}
+                        className="p-3 text-xs bg-red-50/50 text-red-700 flex items-center justify-between"
+                      >
+                        <span>
+                          Row {row.rowNumber}: {row.question || "(empty question)"}
+                        </span>
+                        <span className="text-[11px] font-semibold">
+                          {row.error}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end space-x-3">
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  importing || !importResult || importResult.validRows.length === 0
+                }
+                onClick={handleBulkImport}
+                className="inline-flex items-center space-x-1.5 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-sm disabled:opacity-50"
+              >
+                {importing && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  Import{" "}
+                  {importResult ? `${importResult.validRows.length} ` : ""}
+                  Questions
+                </span>
               </button>
             </div>
           </div>

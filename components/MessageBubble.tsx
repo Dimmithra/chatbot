@@ -36,21 +36,16 @@ export default function MessageBubble({
       }`}
     >
       <div
-        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-xs whitespace-pre-wrap leading-relaxed ${
+        className={`max-w-[82%] px-4 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap transition-all ${
           isUser
-            ? "text-white rounded-br-sm"
-            : "bg-slate-100 text-slate-800 border border-slate-200/70 rounded-bl-sm"
+            ? "text-white rounded-2xl rounded-br-sm shadow-sm font-medium"
+            : "bg-[#F1F2F6] text-slate-900 rounded-2xl rounded-tl-sm"
         }`}
         style={isUser ? { backgroundColor: themeColor } : undefined}
+        title={timestamp ? formatTime(timestamp) : undefined}
       >
         {text}
       </div>
-      {timestamp && (
-        <span className="text-[10px] text-slate-400 mt-1 px-1">
-          {formatTime(timestamp)}
-        </span>
-      )}
     </div>
   );
 }
-

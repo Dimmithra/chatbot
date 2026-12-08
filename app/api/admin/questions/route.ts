@@ -68,6 +68,7 @@ export async function GET(req: NextRequest) {
           id: a.id,
           answer: a.answer,
           sortOrder: a.sortOrder,
+          nextFaqId: a.nextFaqId ?? null,
         })),
       })),
       categories: categoriesRaw.map((c) => c.category),
@@ -132,6 +133,7 @@ export async function POST(req: NextRequest) {
           create: answers.map((a, idx) => ({
             answer: a.answer.trim(),
             sortOrder: idx + 1,
+            nextFaqId: a.nextFaqId || null,
           })),
         },
       },
